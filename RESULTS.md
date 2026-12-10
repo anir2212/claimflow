@@ -2,6 +2,16 @@
 
 Commit IDs in dated experiment records refer to the local implementation repository; this public snapshot has a separate Git history.
 
+## Committed API write during logical backup, first scored run, 10 December 2026
+
+**Outcome: pass in one local synthetic check.** The [protocol](docs/COMMITTED_WRITE_BACKUP_PROTOCOL.md) was committed alone at `a87bf04` after the author had seen the two earlier backup checks. The checker and one FIFO-barrier unit test were committed at `13a6e07` before scoring. The [first evidence](evidence/backup_restore/committed_first_2026-12-10.json) records the protocol hash, unchanged JAR hash, MySQL settings, counts, dump hash, verdict and cleanup. No Java application code changed.
+
+On fresh MySQL 8.4.0 directories, the live API acknowledged **20/20** distinct synthetic asynchronous claims with exactly 20 pending jobs and 20 submission audit rows. The checker added a **1,310,720-byte generated padding table** solely to keep `mysqldump` active. A bounded FIFO reader paused after seeing the first `INSERT INTO claims` record, while the dump process remained active. The same API then returned HTTP 200 for a 21st distinct claim; source SQL showed **21 claims, 21 pending jobs and 21 submission audits** before the reader resumed. The dump exited 0 with **1,329,507 bytes** (SHA-256 `b8351b64a4ea60c006d1d596dfb86cb27ec07c79d3738264343b1999ad6f6629`).
+
+A fresh import contained the **exact pre-dump 20-claim application snapshot**, including selected Flyway rows, and excluded the 21st committed claim. A new API became healthy in **4.62 s** and drained all **20/20** restored jobs in **1.31 s**; final SQL had 20 `IN_REVIEW` claims, 20 `DONE` jobs and 40 audit events. Replaying an original key returned HTTP 200 with its original ID and added no row or audit event. The FIFO, dump and both disposable databases were removed; free disk after cleanup was **18,321,313,792 bytes**, above the protocol's 6 GiB floor.
+
+**Limits.** The FIFO barrier made the dump process remain active after claim rows were read; this is one authored one-laptop ordering of a later API commit against an InnoDB logical snapshot. The padding table is a fixture, not a realistic database workload. It does not establish recovery from a crash during commit, replica failover, power/storage loss, all transaction interleavings, recovery objectives, or behavior on real receipts. The older quiet-point and held-uncommitted-write results below remain separate dated checks.
+
 ## In-flight transaction logical-backup restore, first scored run, 9 December 2026
 
 **Outcome: pass in one local synthetic check.** The [new frozen protocol](docs/IN_FLIGHT_BACKUP_PROTOCOL.md) was committed alone as `d7c8329`, the checker as `1c76c5c`, and then the first scored run produced [saved evidence](evidence/backup_restore/in_flight_first_2026-12-09.json). The existing Java 21 JAR was unchanged (SHA-256 `864ed0a1413e8a460654ebce0570df60a2be26fa143897c3e56506797e40380b`). This experiment tests a held, uncommitted row update during a logical dump; it is separate from the quiet-point check below.

@@ -1,0 +1,127 @@
+{
+  "protocol": "docs/COMMITTED_WRITE_BACKUP_PROTOCOL.md",
+  "protocol_sha256": "8c0dbfd625bd35a5908206b5f323961b87815d213e9db098013ba4451ecdc720",
+  "project_commit_before_run": "13a6e07de1bde4c4219988e6e6da89cf3b4dcc3d",
+  "date_sgt": "2026-12-10",
+  "jar_sha256": "864ed0a1413e8a460654ebce0570df60a2be26fa143897c3e56506797e40380b",
+  "scope": "one synthetic API commit while consistent dump is active",
+  "checks": {
+    "base_acknowledgements": {
+      "count": 20,
+      "distinct_ids": 20,
+      "success_count": 20
+    },
+    "before": {
+      "ok": true,
+      "problems": [],
+      "claims": 20,
+      "jobs": 20,
+      "audit_events": 20,
+      "flyway_unsuccessful": 0
+    },
+    "concurrent_commit": {
+      "http_status": 200,
+      "source_claims": 21,
+      "source_jobs": 21,
+      "source_audit_events": 21,
+      "committed_while_dump_active": true
+    },
+    "restored_snapshot_equal": true,
+    "restored": {
+      "ok": true,
+      "problems": [],
+      "claims": 20,
+      "jobs": 20,
+      "audit_events": 20,
+      "flyway_unsuccessful": 0
+    },
+    "final": {
+      "ok": true,
+      "problems": [],
+      "claims": 20,
+      "jobs": 20,
+      "audit_events": 40,
+      "flyway_unsuccessful": 0
+    },
+    "replay": {
+      "http_status": 200,
+      "same_id": true,
+      "no_new_rows": true
+    }
+  },
+  "events": {
+    "source_api_health": {
+      "up": true,
+      "seconds": 4.69
+    },
+    "padding_bytes": 1310720,
+    "snapshot_sentinel_seen": true,
+    "dump_active_at_pause": true,
+    "dump": {
+      "exit_code": 0,
+      "bytes": 1329507,
+      "sha256": "b8351b64a4ea60c006d1d596dfb86cb27ec07c79d3738264343b1999ad6f6629",
+      "reader_bytes": 1329507
+    },
+    "restored_api_health": {
+      "up": true,
+      "seconds": 4.62
+    },
+    "jobs_drained_in_seconds": 1.31
+  },
+  "problems": [],
+  "free_bytes_before": 18321698816,
+  "source_mysql_settings": {
+    "version": "8.4.0",
+    "innodb_flush_log_at_trx_commit": 1,
+    "sync_binlog": 1,
+    "innodb_buffer_pool_size": 134217728,
+    "max_connections": 151,
+    "log_bin": "1",
+    "port": 13322,
+    "command": [
+      "/opt/anaconda3/bin/mysqld",
+      "--no-defaults",
+      "--basedir=/opt/anaconda3",
+      "--lc-messages-dir=/opt/anaconda3/share/mysql",
+      "--datadir=<project-root>/target/backup_committed_20261210_source/data",
+      "--port=13322",
+      "--socket=/private/tmp/claimflow-commit-src-13322-60603.sock",
+      "--bind-address=127.0.0.1",
+      "--mysqlx=0",
+      "--innodb-buffer-pool-size=134217728",
+      "--max-connections=151",
+      "--log-error=<project-root>/target/backup_committed_20261210_source/mysqld.err",
+      "--pid-file=<project-root>/target/backup_committed_20261210_source/mysqld.pid",
+      "--secure-file-priv=<project-root>/target/backup_committed_20261210_source"
+    ]
+  },
+  "restored_mysql_settings": {
+    "version": "8.4.0",
+    "innodb_flush_log_at_trx_commit": 1,
+    "sync_binlog": 1,
+    "innodb_buffer_pool_size": 134217728,
+    "max_connections": 151,
+    "log_bin": "1",
+    "port": 13323,
+    "command": [
+      "/opt/anaconda3/bin/mysqld",
+      "--no-defaults",
+      "--basedir=/opt/anaconda3",
+      "--lc-messages-dir=/opt/anaconda3/share/mysql",
+      "--datadir=<project-root>/target/backup_committed_20261210_restored/data",
+      "--port=13323",
+      "--socket=/private/tmp/claimflow-commit-dst-13323-60603.sock",
+      "--bind-address=127.0.0.1",
+      "--mysqlx=0",
+      "--innodb-buffer-pool-size=134217728",
+      "--max-connections=151",
+      "--log-error=<project-root>/target/backup_committed_20261210_restored/mysqld.err",
+      "--pid-file=<project-root>/target/backup_committed_20261210_restored/mysqld.pid",
+      "--secure-file-priv=<project-root>/target/backup_committed_20261210_restored"
+    ]
+  },
+  "verdict": "pass",
+  "free_bytes_after_cleanup": 18321313792,
+  "disposable_paths_removed": true
+}
