@@ -1,0 +1,73 @@
+{
+  "protocol": "docs/BINLOG_PITR_PROTOCOL.md",
+  "protocol_sha256": "6be4e69e590e5175d2b042b8144903c405cd3c589dba5876f222a0bc69bcfc88",
+  "project_commit_before_run": "f41e87ba6dcde0e76c31a82f904e74a017d78f55",
+  "date_sgt": "2026-12-11",
+  "started_at": "2026-12-11T08:18:11.698323+08:00",
+  "jar_sha256": "da81aa7064572e51a35c4f8862e2e730090a5bf2a972b7824436a66f57365b97",
+  "scope": "recovery of one application database to a declared point in time strictly between two known synthetic writes, from one full logical backup plus the source's own binary log, after the source is killed and never restarted",
+  "limits": [
+    "One disposable mysqld instance is the sole source of both the backup and the binary log, on one laptop, one disk and one kernel. This is not a production disaster-recovery claim.",
+    "No physical backup tool, no binlog archiving pipeline or server, and no automation choosing the recovery point: the runner declares it and reaches it by hand with one mysqldump snapshot and byte positions in one binlog file.",
+    "No GTID and no replica are used; the declared point is a byte position, valid for the one binlog file this run stays inside. Binlog rotation during the run is an invalidity reason, not something this checker papers over.",
+    "A disposable copy of the point-in-time-recovered data directory is used only for the destructive idempotency-key replay proof in criterion 5, so that criterion 6's replay stage continues from the uncontaminated target. It is removed before the run's own cleanup criterion is scored.",
+    "Not a recovery-time or recovery-point objective, not a test of binlog corruption, storage or power loss, a crash at an undecided commit, a network partition, receipt OCR, or a manual screen-reader pass."
+  ],
+  "checks": {
+    "P8_evidence_and_cleanup": {
+      "ok": true,
+      "ports_free": true,
+      "disposable_paths_removed": true,
+      "clone_removed_before_final_cleanup": true,
+      "declared_budget_bytes": 1073741824,
+      "within_declared_budget": true
+    }
+  },
+  "events": {
+    "mysql_13324_log_tail": [
+      "2026-12-11T00:18:14.696266Z 0 [Warning] [MY-013242] [Server] --character-set-server: 'utf8' is currently an alias for the character set UTF8MB3, but will be an alias for UTF8MB4 in a future release. Please consider using UTF8MB4 in order to be unambiguous.",
+      "2026-12-11T00:18:14.696271Z 0 [Warning] [MY-013244] [Server] --collation-server: 'utf8mb3_general_ci' is a collation of the deprecated character set UTF8MB3. Please consider using UTF8MB4 with an appropriate collation instead.",
+      "2026-12-11T00:18:14.696458Z 0 [Warning] [MY-010159] [Server] Setting lower_case_table_names=2 because file system for <project-root>/target/pitr_20261211_source/data/ is case insensitive",
+      "2026-12-11T00:18:14.699990Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.",
+      "2026-12-11T00:18:14.774445Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended.",
+      "2026-12-11T00:18:14.913885Z 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed.",
+      "2026-12-11T00:18:14.913916Z 0 [System] [MY-013602] [Server] Channel mysql_main configured to support TLS. Encrypted connections are now supported for this channel.",
+      "2026-12-11T00:18:14.927546Z 0 [System] [MY-010931] [Server] /opt/anaconda3/bin/mysqld: ready for connections. Version: '8.4.0'  socket: '/private/tmp/claimflow-pitr-src-13324-29875.sock'  port: 13324  Anaconda."
+    ],
+    "disk_bytes_used_by_run": 202969221
+  },
+  "problems": [
+    "InvalidRun: source log_bin was not ON"
+  ],
+  "free_bytes_before": 14985297920,
+  "source_mysql_settings": {
+    "version": "8.4.0",
+    "innodb_flush_log_at_trx_commit": 1,
+    "sync_binlog": 1,
+    "innodb_buffer_pool_size": 134217728,
+    "max_connections": 151,
+    "log_bin": "1",
+    "port": 13324,
+    "command": [
+      "/opt/anaconda3/bin/mysqld",
+      "--no-defaults",
+      "--basedir=/opt/anaconda3",
+      "--lc-messages-dir=/opt/anaconda3/share/mysql",
+      "--datadir=<project-root>/target/pitr_20261211_source/data",
+      "--port=13324",
+      "--socket=/private/tmp/claimflow-pitr-src-13324-29875.sock",
+      "--bind-address=127.0.0.1",
+      "--mysqlx=0",
+      "--innodb-buffer-pool-size=134217728",
+      "--max-connections=151",
+      "--log-error=<project-root>/target/pitr_20261211_source/mysqld.err",
+      "--pid-file=<project-root>/target/pitr_20261211_source/mysqld.pid",
+      "--secure-file-priv=<project-root>/target/pitr_20261211_source",
+      "--server-id=1",
+      "--log-bin=binlog"
+    ]
+  },
+  "verdict": "invalid",
+  "free_bytes_after_cleanup": 14985158656,
+  "finished_at": "2026-12-11T08:18:15.980745+08:00"
+}

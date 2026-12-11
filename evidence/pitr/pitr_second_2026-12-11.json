@@ -1,0 +1,322 @@
+{
+  "protocol": "docs/BINLOG_PITR_PROTOCOL.md",
+  "protocol_sha256": "6be4e69e590e5175d2b042b8144903c405cd3c589dba5876f222a0bc69bcfc88",
+  "project_commit_before_run": "902c601836bb199fc176ecfa61df22d2c6aabee5",
+  "date_sgt": "2026-12-11",
+  "started_at": "2026-12-11T08:19:54.425429+08:00",
+  "jar_sha256": "da81aa7064572e51a35c4f8862e2e730090a5bf2a972b7824436a66f57365b97",
+  "scope": "recovery of one application database to a declared point in time strictly between two known synthetic writes, from one full logical backup plus the source's own binary log, after the source is killed and never restarted",
+  "limits": [
+    "One disposable mysqld instance is the sole source of both the backup and the binary log, on one laptop, one disk and one kernel. This is not a production disaster-recovery claim.",
+    "No physical backup tool, no binlog archiving pipeline or server, and no automation choosing the recovery point: the runner declares it and reaches it by hand with one mysqldump snapshot and byte positions in one binlog file.",
+    "No GTID and no replica are used; the declared point is a byte position, valid for the one binlog file this run stays inside. Binlog rotation during the run is an invalidity reason, not something this checker papers over.",
+    "A disposable copy of the point-in-time-recovered data directory is used only for the destructive idempotency-key replay proof in criterion 5, so that criterion 6's replay stage continues from the uncontaminated target. It is removed before the run's own cleanup criterion is scored.",
+    "Not a recovery-time or recovery-point objective, not a test of binlog corruption, storage or power loss, a crash at an undecided commit, a network partition, receipt OCR, or a manual screen-reader pass."
+  ],
+  "checks": {
+    "acknowledgements": {
+      "count": 20,
+      "distinct_ids": 20,
+      "distinct_keys": 20,
+      "success_count": 20
+    },
+    "pre_backup_source": {
+      "ok": true,
+      "problems": [],
+      "claims": 20,
+      "jobs": 20,
+      "audit_events": 20,
+      "expected_claims": 20,
+      "flyway_unsuccessful": 0
+    },
+    "P1_backup_is_real_and_exact": {
+      "ok": true,
+      "source_mysql_settings": {
+        "version": "8.4.0",
+        "innodb_flush_log_at_trx_commit": 1,
+        "sync_binlog": 1,
+        "innodb_buffer_pool_size": 134217728,
+        "max_connections": 151,
+        "log_bin": "1",
+        "port": 13324,
+        "command": [
+          "/opt/anaconda3/bin/mysqld",
+          "--no-defaults",
+          "--basedir=/opt/anaconda3",
+          "--lc-messages-dir=/opt/anaconda3/share/mysql",
+          "--datadir=<project-root>/target/pitr_20261211_source/data",
+          "--port=13324",
+          "--socket=/private/tmp/claimflow-pitr-src-13324-30069.sock",
+          "--bind-address=127.0.0.1",
+          "--mysqlx=0",
+          "--innodb-buffer-pool-size=134217728",
+          "--max-connections=151",
+          "--log-error=<project-root>/target/pitr_20261211_source/mysqld.err",
+          "--pid-file=<project-root>/target/pitr_20261211_source/mysqld.pid",
+          "--secure-file-priv=<project-root>/target/pitr_20261211_source",
+          "--server-id=1",
+          "--log-bin=binlog"
+        ]
+      },
+      "dump": {
+        "bytes": 17836,
+        "sha256": "21421edd62b0138e15baf45e2a12514a47a3489432b52c3ecd36cb6eb8612cd3",
+        "embedded_coordinate_count": 1,
+        "backup_position": {
+          "count": 1,
+          "file": "binlog.000001",
+          "position": 28534
+        },
+        "current_binlog_status": {
+          "file": "binlog.000001",
+          "position": 28534
+        }
+      }
+    },
+    "after_a_source": {
+      "ok": true,
+      "problems": [],
+      "claims": 21,
+      "jobs": 21,
+      "audit_events": 21,
+      "expected_claims": 21,
+      "flyway_unsuccessful": 0
+    },
+    "P2_two_writes_bound_one_point": {
+      "ok": true,
+      "claim_a_id": "4da6f5b7-2647-4112-b70f-6613e64fa267",
+      "claim_b_id": "b024c11e-9ea1-43ca-bc6e-3c762abc770a",
+      "backup_position": {
+        "count": 1,
+        "file": "binlog.000001",
+        "position": 28534
+      },
+      "recovery_point": {
+        "file": "binlog.000001",
+        "position": 29544
+      },
+      "post_b_position": {
+        "file": "binlog.000001",
+        "position": 30554
+      }
+    },
+    "primary_final_source": {
+      "ok": true,
+      "problems": [],
+      "claims": 22,
+      "jobs": 22,
+      "audit_events": 22,
+      "expected_claims": 22,
+      "flyway_unsuccessful": 0
+    },
+    "P3_trigger_removed_source": {
+      "ok": true,
+      "killed_pid": 30102,
+      "api_down_seconds": 0.01,
+      "source_restarted_in_scored_run": false
+    },
+    "restored_from_dump": {
+      "ok": true,
+      "problems": [],
+      "claims": 20,
+      "jobs": 20,
+      "audit_events": 20,
+      "expected_claims": 20,
+      "flyway_unsuccessful": 0
+    },
+    "P4_point_in_time_contains_a_omits_b": {
+      "ok": true,
+      "snapshot": {
+        "ok": true,
+        "problems": [],
+        "claims": 21,
+        "jobs": 21,
+        "audit_events": 21,
+        "expected_claims": 21,
+        "flyway_unsuccessful": 0
+      },
+      "equals_after_a_source": true,
+      "claim_a_present": true,
+      "claim_b_absent": true
+    },
+    "P5_application_serves_point_in_time_state": {
+      "ok": true,
+      "drained_seconds": 2.51,
+      "final_snapshot": {
+        "ok": true,
+        "problems": [],
+        "claims": 21,
+        "jobs": 21,
+        "audit_events": 42,
+        "expected_claims": 21,
+        "flyway_unsuccessful": 0
+      },
+      "replay_of_a": {
+        "status": 200,
+        "same_id": true,
+        "added_no_rows": true
+      },
+      "replay_of_b": {
+        "status": 200,
+        "original_id": "b024c11e-9ea1-43ca-bc6e-3c762abc770a",
+        "new_id": "926316cc-d02d-4919-8af5-478f26a96f25",
+        "different_id": true,
+        "claims_after_replay": 22
+      },
+      "user_visible_consequence": "replaying B's own key and payload against the point-in-time state is accepted as a new claim, because the recovered database never received B"
+    },
+    "P6_continuing_replay_recovers_b_once": {
+      "ok": true,
+      "snapshot": {
+        "ok": true,
+        "problems": [],
+        "claims": 22,
+        "jobs": 22,
+        "audit_events": 22,
+        "expected_claims": 22,
+        "flyway_unsuccessful": 0
+      },
+      "equals_primary_final": true
+    },
+    "P7_fully_caught_up_also_serves": {
+      "ok": true,
+      "drained_seconds": 2.55,
+      "final_snapshot": {
+        "ok": true,
+        "problems": [],
+        "claims": 22,
+        "jobs": 22,
+        "audit_events": 44,
+        "expected_claims": 22,
+        "flyway_unsuccessful": 0
+      },
+      "replay_of_b": {
+        "status": 200,
+        "same_id": true,
+        "added_no_rows": true
+      }
+    },
+    "P8_evidence_and_cleanup": {
+      "ok": true,
+      "ports_free": true,
+      "disposable_paths_removed": true,
+      "clone_removed_before_final_cleanup": true,
+      "declared_budget_bytes": 1073741824,
+      "within_declared_budget": true
+    }
+  },
+  "events": {
+    "source_api_health": {
+      "up": true,
+      "seconds": 5.25
+    },
+    "dump": {
+      "bytes": 17836,
+      "sha256": "21421edd62b0138e15baf45e2a12514a47a3489432b52c3ecd36cb6eb8612cd3",
+      "embedded_coordinate_count": 1,
+      "backup_position": {
+        "count": 1,
+        "file": "binlog.000001",
+        "position": 28534
+      },
+      "current_binlog_status": {
+        "file": "binlog.000001",
+        "position": 28534
+      }
+    },
+    "recovery_point": {
+      "file": "binlog.000001",
+      "position": 29544
+    },
+    "post_b_position": {
+      "file": "binlog.000001",
+      "position": 30554
+    },
+    "binlog_copy": {
+      "source": "<project-root>/target/pitr_20261211_source/data/binlog.000001",
+      "copy": "<project-root>/target/pitr_20261211_binlog_copy/binlog.000001",
+      "bytes": 30554,
+      "sha256": "833adaf040d74768c81a259d7708662d6a0509d43294f8198f3a044ac52d2a85"
+    },
+    "stage_one_replay": {
+      "mysqlbinlog_exit": 0,
+      "mysql_exit": 0,
+      "start_position": 28534,
+      "stop_position": 29544,
+      "bytes_piped": 4517
+    },
+    "clone_api_health": {
+      "up": true,
+      "seconds": 4.65
+    },
+    "stage_two_replay": {
+      "mysqlbinlog_exit": 0,
+      "mysql_exit": 0,
+      "start_position": 29544,
+      "stop_position": null,
+      "bytes_piped": 4517
+    },
+    "final_api_health": {
+      "up": true,
+      "seconds": 4.12
+    },
+    "disk_bytes_used_by_run": 417456008
+  },
+  "problems": [],
+  "free_bytes_before": 14948130816,
+  "source_mysql_settings": {
+    "version": "8.4.0",
+    "innodb_flush_log_at_trx_commit": 1,
+    "sync_binlog": 1,
+    "innodb_buffer_pool_size": 134217728,
+    "max_connections": 151,
+    "log_bin": "1",
+    "port": 13324,
+    "command": [
+      "/opt/anaconda3/bin/mysqld",
+      "--no-defaults",
+      "--basedir=/opt/anaconda3",
+      "--lc-messages-dir=/opt/anaconda3/share/mysql",
+      "--datadir=<project-root>/target/pitr_20261211_source/data",
+      "--port=13324",
+      "--socket=/private/tmp/claimflow-pitr-src-13324-30069.sock",
+      "--bind-address=127.0.0.1",
+      "--mysqlx=0",
+      "--innodb-buffer-pool-size=134217728",
+      "--max-connections=151",
+      "--log-error=<project-root>/target/pitr_20261211_source/mysqld.err",
+      "--pid-file=<project-root>/target/pitr_20261211_source/mysqld.pid",
+      "--secure-file-priv=<project-root>/target/pitr_20261211_source",
+      "--server-id=1",
+      "--log-bin=binlog"
+    ]
+  },
+  "target_mysql_settings": {
+    "version": "8.4.0",
+    "innodb_flush_log_at_trx_commit": 1,
+    "sync_binlog": 1,
+    "innodb_buffer_pool_size": 134217728,
+    "max_connections": 151,
+    "log_bin": "1",
+    "port": 13325,
+    "command": [
+      "/opt/anaconda3/bin/mysqld",
+      "--no-defaults",
+      "--basedir=/opt/anaconda3",
+      "--lc-messages-dir=/opt/anaconda3/share/mysql",
+      "--datadir=<project-root>/target/pitr_20261211_target/data",
+      "--port=13325",
+      "--socket=/private/tmp/claimflow-pitr-tgt-13325-30069.sock",
+      "--bind-address=127.0.0.1",
+      "--mysqlx=0",
+      "--innodb-buffer-pool-size=134217728",
+      "--max-connections=151",
+      "--log-error=<project-root>/target/pitr_20261211_target/mysqld.err",
+      "--pid-file=<project-root>/target/pitr_20261211_target/mysqld.pid",
+      "--secure-file-priv=<project-root>/target/pitr_20261211_target"
+    ]
+  },
+  "verdict": "pass",
+  "free_bytes_after_cleanup": 14937833472,
+  "finished_at": "2026-12-11T08:20:24.338155+08:00"
+}

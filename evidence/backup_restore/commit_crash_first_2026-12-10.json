@@ -1,0 +1,249 @@
+{
+  "protocol": "docs/COMMIT_CRASH_BACKUP_PROTOCOL.md",
+  "protocol_sha256": "10f1eb5e807bef6aeb2d22220f8139c19980795350e2a4911bfed5a88d52bb9b",
+  "project_commit_before_run": "5128c49a763bb8ff07b838b228157a26585fa7a8",
+  "date_sgt": "2026-12-10",
+  "started_at": "2026-12-10T21:05:35.316451+08:00",
+  "jar_sha256": "da81aa7064572e51a35c4f8862e2e730090a5bf2a972b7824436a66f57365b97",
+  "scope": "SIGKILL of the source database while a dump runs and one XA transaction is prepared but not committed; synthetic claims",
+  "implementation_notes": [
+    "The in-flight commit is a hand-written XA transaction held between phase one and phase two, because this MySQL build is not a debug build and the API does not expose two-phase commit. This run scores the database's commit-in-flight recovery and the backup boundary, not the application's own commit code path.",
+    "The first claim's synthetic receipt text declares 19.75 so that the amount the in-flight commit sets agrees with its receipt; the application's extraction step otherwise routes an amount/receipt mismatch to human check, which is not what criterion 7 measures.",
+    "The replayed idempotency key is the second claim's, not the first one's, because replaying the first claim's original 1850-cent payload against its committed 1975-cent row is a different-claim conflict by design."
+  ],
+  "checks": {
+    "acknowledgements": {
+      "count": 20,
+      "distinct_ids": 20,
+      "distinct_keys": 20,
+      "success_count": 20
+    },
+    "before": {
+      "ok": true,
+      "problems": [],
+      "claims": 20,
+      "jobs": 20,
+      "audit_events": 20,
+      "flyway_unsuccessful": 0
+    },
+    "C1_crash_spanned_dump": {
+      "ok": true,
+      "dump_exit_code": 2,
+      "api_down_seconds": 5.01,
+      "killed_pid": 82524
+    },
+    "C2_partial_dump_refused": {
+      "ok": true,
+      "bytes": 15524,
+      "completion_markers": 0,
+      "restorable": false,
+      "refused": true
+    },
+    "C3_inflight_undecided": {
+      "ok": true,
+      "xid_listed_after_restart": true,
+      "prepared_transaction_logged_on_restart": true,
+      "rows_unchanged": true,
+      "snapshot_equals_pre_dump": true
+    },
+    "C4_acknowledged_durable": {
+      "ok": true,
+      "sql": {
+        "ok": true,
+        "problems": [],
+        "claims": 20,
+        "jobs": 20,
+        "audit_events": 20,
+        "flyway_unsuccessful": 0
+      },
+      "same_api_up_seconds": 3.47,
+      "api_reported_submitted": true
+    },
+    "C5_phase_two_atomic": {
+      "ok": true,
+      "atomicity": {
+        "ok": true,
+        "problems": [],
+        "before": {
+          "amount_cents": "1850",
+          "job_last_error": "NULL"
+        },
+        "undecided": {
+          "amount_cents": "1850",
+          "job_last_error": "NULL"
+        },
+        "after": {
+          "amount_cents": "1975",
+          "job_last_error": "in-flight-commit-246bb7411b13"
+        }
+      },
+      "other_rows_unchanged": true,
+      "xid_resolved": true
+    },
+    "C6_fresh_backup_restores": {
+      "ok": true,
+      "snapshot_equals_recovered_source": true,
+      "committed_rows_present": true,
+      "fresh_dump": {
+        "exit_code": 0,
+        "stderr": "",
+        "sha256": "119d3e3b3c1fb78a060a853cd3946ce26221f7c3097098553c753f54d5d52f50",
+        "bytes": 1329494,
+        "completion_markers": 1,
+        "restorable": true,
+        "refused": false
+      }
+    },
+    "C7_restored_serves": {
+      "ok": true,
+      "sql": {
+        "ok": true,
+        "problems": [],
+        "claims": 20,
+        "jobs": 20,
+        "audit_events": 40,
+        "flyway_unsuccessful": 0
+      },
+      "drained_seconds": 1.33,
+      "replay_http_status": 200,
+      "replay_same_id": true,
+      "replay_added_no_rows": true
+    },
+    "C8_evidence_and_cleanup": {
+      "ok": true,
+      "ports_free": true,
+      "disposable_paths_removed": true
+    }
+  },
+  "events": {
+    "source_api_health": {
+      "up": true,
+      "seconds": 4.67
+    },
+    "padding_bytes": 1310720,
+    "snapshot_sentinel_seen": true,
+    "dump_active_at_pause": true,
+    "in_flight": {
+      "xid_listed_before_kill": true,
+      "nowait_lock_error_3572": true,
+      "nowait_stderr": "ERROR 3572 (HY000) at line 1: Statement aborted because lock(s) could not be acquired immediately and NOWAIT is set.",
+      "dump_active_at_kill": true
+    },
+    "kill": {
+      "signal": "SIGKILL",
+      "pid": 82524
+    },
+    "partial_dump": {
+      "exit_code": 2,
+      "stderr": "",
+      "sha256": "50501c5f5463a6f040f8751e0157e3b6ffdcb79003e443fd71a6c93623498dc7",
+      "reader_bytes": 15524,
+      "bytes": 15524,
+      "completion_markers": 0,
+      "restorable": false,
+      "refused": true
+    },
+    "api_down_seconds": 5.01,
+    "source_restart_seconds": 1.58,
+    "xa_recovery_log_lines": [
+      "Starting XA crash recovery...",
+      "Found 1 prepared XA transactions",
+      "XA crash recovery finished."
+    ],
+    "same_api_up_seconds": 3.47,
+    "fresh_dump": {
+      "exit_code": 0,
+      "stderr": "",
+      "sha256": "119d3e3b3c1fb78a060a853cd3946ce26221f7c3097098553c753f54d5d52f50",
+      "bytes": 1329494,
+      "completion_markers": 1,
+      "restorable": true,
+      "refused": false
+    },
+    "restored_api_health": {
+      "up": true,
+      "seconds": 4.65
+    },
+    "jobs_drained_in_seconds": 1.33
+  },
+  "problems": [],
+  "free_bytes_before": 11555495936,
+  "source_mysql_settings_before": {
+    "version": "8.4.0",
+    "innodb_flush_log_at_trx_commit": 1,
+    "sync_binlog": 1,
+    "innodb_buffer_pool_size": 134217728,
+    "max_connections": 151,
+    "log_bin": "1",
+    "port": 13324,
+    "command": [
+      "/opt/anaconda3/bin/mysqld",
+      "--no-defaults",
+      "--basedir=/opt/anaconda3",
+      "--lc-messages-dir=/opt/anaconda3/share/mysql",
+      "--datadir=<project-root>/target/backup_commitcrash_20261210_source/data",
+      "--port=13324",
+      "--socket=/private/tmp/claimflow-cc-src-13324-82515.sock",
+      "--bind-address=127.0.0.1",
+      "--mysqlx=0",
+      "--innodb-buffer-pool-size=134217728",
+      "--max-connections=151",
+      "--log-error=<project-root>/target/backup_commitcrash_20261210_source/mysqld.err",
+      "--pid-file=<project-root>/target/backup_commitcrash_20261210_source/mysqld.pid",
+      "--secure-file-priv=<project-root>/target/backup_commitcrash_20261210_source"
+    ]
+  },
+  "source_mysql_settings_after": {
+    "version": "8.4.0",
+    "innodb_flush_log_at_trx_commit": 1,
+    "sync_binlog": 1,
+    "innodb_buffer_pool_size": 134217728,
+    "max_connections": 151,
+    "log_bin": "1",
+    "port": 13324,
+    "command": [
+      "/opt/anaconda3/bin/mysqld",
+      "--no-defaults",
+      "--basedir=/opt/anaconda3",
+      "--lc-messages-dir=/opt/anaconda3/share/mysql",
+      "--datadir=<project-root>/target/backup_commitcrash_20261210_source/data",
+      "--port=13324",
+      "--socket=/private/tmp/claimflow-cc-src-13324-82515.sock",
+      "--bind-address=127.0.0.1",
+      "--mysqlx=0",
+      "--innodb-buffer-pool-size=134217728",
+      "--max-connections=151",
+      "--log-error=<project-root>/target/backup_commitcrash_20261210_source/mysqld.err",
+      "--pid-file=<project-root>/target/backup_commitcrash_20261210_source/mysqld.pid",
+      "--secure-file-priv=<project-root>/target/backup_commitcrash_20261210_source"
+    ]
+  },
+  "restored_mysql_settings": {
+    "version": "8.4.0",
+    "innodb_flush_log_at_trx_commit": 1,
+    "sync_binlog": 1,
+    "innodb_buffer_pool_size": 134217728,
+    "max_connections": 151,
+    "log_bin": "1",
+    "port": 13325,
+    "command": [
+      "/opt/anaconda3/bin/mysqld",
+      "--no-defaults",
+      "--basedir=/opt/anaconda3",
+      "--lc-messages-dir=/opt/anaconda3/share/mysql",
+      "--datadir=<project-root>/target/backup_commitcrash_20261210_restored/data",
+      "--port=13325",
+      "--socket=/private/tmp/claimflow-cc-dst-13325-82515.sock",
+      "--bind-address=127.0.0.1",
+      "--mysqlx=0",
+      "--innodb-buffer-pool-size=134217728",
+      "--max-connections=151",
+      "--log-error=<project-root>/target/backup_commitcrash_20261210_restored/mysqld.err",
+      "--pid-file=<project-root>/target/backup_commitcrash_20261210_restored/mysqld.pid",
+      "--secure-file-priv=<project-root>/target/backup_commitcrash_20261210_restored"
+    ]
+  },
+  "verdict": "pass",
+  "free_bytes_after_cleanup": 11584593920,
+  "finished_at": "2026-12-10T21:06:05.619578+08:00"
+}

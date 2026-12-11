@@ -7,7 +7,9 @@ if [ ! -f target/claimflow-0.1.0.jar ]; then
   echo 'Build the API first: ./mvnw -DskipTests package' >&2
   exit 1
 fi
-if [ -n "${JAVA_HOME:-}" ]; then
+if [ -x "$project_dir/../../.toolchains/jdk-21.0.12.1+1/Contents/Home/bin/java" ]; then
+  java_bin="$project_dir/../../.toolchains/jdk-21.0.12.1+1/Contents/Home/bin/java"
+elif [ -n "${JAVA_HOME:-}" ]; then
   java_bin="$JAVA_HOME/bin/java"
 else
   java_bin=java

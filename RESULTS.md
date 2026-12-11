@@ -1,6 +1,119 @@
 # ClaimFlow measured results
 
-Commit IDs in dated experiment records refer to the local implementation repository; this public snapshot has a separate Git history.
+## Power or storage loss: assessed and deliberately NOT tested, 11 December 2026
+
+This was the last named recovery case, and the honest outcome is that it **cannot be meaningfully tested
+on this machine**. That conclusion is recorded here rather than left as an open item that quietly never
+happens, and no run was made.
+
+**What a power-loss test would actually add.** The commit-in-flight crash case already covers losing the
+*process*: `SIGKILL` of `mysqld` with `innodb_flush_log_at_trx_commit` and `sync_binlog` both 1, after
+which InnoDB recovers from its redo log. Killing a process does not clear the operating system's page
+cache, and anything already `fsync`-ed is on the device. So the extra thing power loss tests is whether
+data the database *believes* durable survives the loss of volatile caches — which is a property of the
+operating system, the filesystem and the drive, **not of ClaimFlow**.
+
+**Why the available mechanisms do not test it.** `SIGKILL` is indistinguishable from the case already
+scored. Lowering `innodb_flush_log_at_trx_commit` to 0 or 2 and then killing does produce loss, but it
+tests a deliberately broken durability setting — every other protocol here requires those to read 1 — and
+would prove nothing about power. A fault-injecting filesystem of the `dm-flakey` kind is a Linux
+facility, and a virtual machine that could be hard-reset is not installed and would need a download.
+
+**The specific reason it would also be misleading on macOS.** Apple's own `fsync(2)` page states that
+`fsync()` does not necessarily flush the drive's buffers to permanent storage, that `F_FULLFSYNC` is what
+asks the drive to do so, and it names databases as the applications needing it. So on this host a real
+power cut could lose writes the database considered durable **for reasons that have nothing to do with
+this project's code**. A test that can fail for a cause outside the thing under test is not a useful
+check of the thing under test.
+
+**Status: blocked, with the reason stated, rather than planned.** It needs hardware or a virtual machine
+that can be cut off abruptly, and on a platform whose `fsync` reaches the drive. Nothing about the
+existing results changes, and none of them claimed power-loss durability: the backup/restore protocol says
+in its own opening that it is "not ... a power-loss test", and the commit-crash protocol says it is "not a
+durability guarantee for other hardware".
+
+## Binary-log point-in-time recovery, first scored run, 11 December 2026
+
+The [protocol](docs/BINLOG_PITR_PROTOCOL.md) was committed **alone** at `e954f02` (SHA-256
+`6be4e69e590e5175d2b042b8144903c405cd3c589dba5876f222a0bc69bcfc88`), and the checker with its 18 scoring
+tests at `f41e87b`, both before any scored run. The scored run ran from `902c601` and is saved at
+[`evidence/pitr/pitr_second_2026-12-11.json`](evidence/pitr/pitr_second_2026-12-11.json). It **passed
+P1–P8** with no problems.
+
+**What makes the claim falsifiable.** A plain "restore and replay everything" test cannot fail
+interestingly, so the point itself is the subject. Two synthetic claims bound it: **A**, acknowledged
+strictly before the declared binary-log position, and **B**, acknowledged strictly after it. Recovery to
+that point must contain **A** and must **not** contain **B** — both halves can fail independently.
+
+**Measured.** 20 acknowledged claims with 20 distinct ids and keys formed the backup, taken at
+`binlog.000001` position **28534**. The declared recovery point was position **29544**, between A's
+commit and B's request. The source was killed (pid **30102**, API unhealthy in 0.01 s) and
+`source_restarted_in_scored_run` is **false** — it was never read again. Restoring the dump gave exactly
+the 20-claim backup state. Replaying the binary log to the declared position produced the
+point-in-time state: **claim A present, claim B absent**, 21 claims / 21 jobs / 21 audit rows, and the
+snapshot **equal to the source's own recorded state after A and before B**. A fresh API served that
+state, draining in **2.51 s** to 42 audit rows; replaying A's key returned A's original id and added no
+rows, while B's key was treated as unseen. Continuing the replay past the point recovered **B exactly
+once** — 22 claims, equal to the source's final state — and the fully caught-up database also served
+correctly, with B's key now returning B's own id and adding no rows. Cleanup freed the ports and
+disposable paths inside the declared 1 GiB budget.
+
+**The first attempt was invalid, not failed, and is kept.** It stopped on a precondition reading
+`source log_bin was not ON`. Binary logging was in fact enabled: the protocol names the `SHOW VARIABLES`
+spelling `ON`, while the shared harness reads `@@log_bin`, which MySQL returns as `1`. The checker now
+accepts either spelling and names the observed value when it refuses; **the frozen protocol was not
+edited and no criterion changed**. That attempt is preserved at
+[`evidence/pitr/pitr_first_2026-12-11.json`](evidence/pitr/pitr_first_2026-12-11.json), as the protocol's
+invalid-attempt rule allows.
+
+**Scope.** Disposable local `mysqld` instances on one laptop with synthetic claims, one database and one
+binary log. This is **not** a production disaster-recovery claim: there is no replica, no off-host backup,
+no retention policy and no operator runbook, and the recovery point was chosen by the checker from
+positions it recorded rather than by a human reacting to a real incident.
+
+## Replica failover after an abrupt loss of the primary, first scored run, 11 December 2026
+
+**Outcome: pass, all eight criteria R1–R8, in one local synthetic check.** The [protocol](docs/REPLICA_FAILOVER_PROTOCOL.md) was committed alone at `65707d5` (SHA-256 `a3526a7a5ee4ee11d0800d7e4b0eb00f6e9c3c59528b11f6c9fac9a0dbb84a55`) after the author had seen the four earlier passing recovery results below and before any run of this scenario existed. The checker and its 24 scoring tests were committed at `9400fdf`, which is also the commit the scored run recorded as `project_commit_before_run`. The [first evidence](evidence/replica_failover/failover_first_2026-12-11.json) records the protocol hash, the JAR hash (`da81aa7064572e51a35c4f8862e2e730090a5bf2a972b7824436a66f57365b97`), both servers' MySQL settings, the replication configuration, every GTID set at every stage, the killed process id, the event order, exact counts, the decoded binary-log extract, the verdict and cleanup. No Java application code changed.
+
+**What this is and is not.** Two disposable MySQL 8.4.0 instances on one laptop, one disk and one kernel, replicating **asynchronously** with GTIDs over loopback TCP. That is **not** a production high-availability claim: there is no semi-synchronous replication, no Group Replication or InnoDB Cluster, no orchestrator, no proxy or virtual address, no network partition, and promotion is typed by the runner. The application is repointed by starting a new API process against the promoted replica. Asynchronous replication has a window between the primary's acknowledgement to a client and the replica's apply; this run opens that window deliberately, in two declared stages, and measures the data loss it causes rather than glossing it.
+
+The run took **24.5 s** (02:28:17.84–02:28:42.39 SGT, 11 December 2026). The primary ran on port 13324 with `--server-id=1 --log-bin=binlog --gtid-mode=ON --enforce-gtid-consistency=ON --log-replica-updates`; the replica on 13325 with `--server-id=2`, the same binary-log and GTID options, and `--read-only=ON --super-read-only=ON --skip-replica-start`. Both read `innodb_flush_log_at_trx_commit` 1, `sync_binlog` 1 and `gtid_mode` `ON`. The `claimflow` schema, the Flyway migrations and every row reached the replica only through replication. Its receiver and applier both reported `ON` **0.11 s** after `START REPLICA`, from source `127.0.0.1:13324` with auto-position 1.
+
+**R1, replication real and caught up.** The live API on 18088 became healthy in **6.72 s** and acknowledged **20/20** distinct synthetic asynchronous claims with 20 distinct idempotency keys. The primary held exactly 20 `SUBMITTED` claims, 20 `PENDING` jobs, 20 submission audit rows and no unsuccessful Flyway row; the replica reached the **identical** snapshot **0.04 s** later, with `GTID_SUBTRACT(primary, replica)` empty at `7861b05c-f4c7-11f1-9559-4527f451bbb5:1-45` on both. A direct, fully valid claim `INSERT` on the replica as `root` was refused with **MySQL error 1290** (`--super-read-only`), so it was a real replica and not a second writable server.
+
+**R2, the window, in two declared stages.** With `STOP REPLICA SQL_THREAD` (receiver `ON`, applier `OFF`), claim **R** `325c2427-…b60a5f` was acknowledged HTTP **200**. Within **0.06 s** the replica's received set read `…:1-46` against an executed set of `…:1-45`: R was in the relay log, present on the primary, **absent** from the replica's tables. `STOP REPLICA IO_THREAD` then stopped the receiver, and claim **U** `0a93927c-…da201d` was acknowledged HTTP **200**. One API submission is exactly **one** GTID: U's transaction was `…:47`, `GTID_SUBTRACT(U, received)` still returned the whole of `…:47`, and the received set stayed `…:1-46`. U was on the primary alone, neither applied nor received.
+
+**R3, the trigger.** The primary's snapshot was recorded while it was alive — **22 claims, 22 jobs, 22 audit rows**, `gtid_executed` `…:1-47` — and then only this run's own `mysqld` (pid **96108**) was sent `SIGKILL`. It was **never restarted** in the scored run; every later statement about it comes from that recorded snapshot and from its binary log read offline. The API serving against it reported unhealthy in **0.01 s**.
+
+**R4 and R5, what promotion recovers.** With the source already dead, `START REPLICA SQL_THREAD` drained the relay log in **0.11 s**: claim R became present and the replica held exactly **21 claims, 21 pending jobs and 21 audit rows**, claim U still absent. After `STOP REPLICA`, `RESET REPLICA ALL` and clearing `super_read_only` then `read_only`, `SHOW REPLICA STATUS` returned no row, `read_only` and `super_read_only` read 0, and a write probe on a disposable table inserted **1** row and was dropped again. `GTID_SUBTRACT(promoted, primary at the kill)` was **empty**: the promoted replica had executed nothing the primary had not.
+
+**R6, the loss, measured exactly.** `GTID_SUBTRACT(primary at the kill, promoted)` was `7861b05c-f4c7-11f1-9559-4527f451bbb5:47` — **exactly one transaction**. The promoted replica's application snapshot equalled the primary's recorded pre-kill snapshot with precisely claim U's claim, job and audit rows removed, every other id and value identical. Decoding exactly that GTID set from the dead primary's binary log (`mysqlbinlog -v --base64-output=DECODE-ROWS --include-gtids`, exit **0**, **348** lines) printed claim U's id and its idempotency key and **no** surviving claim id. The acknowledged write was therefore durable on the primary and lost to the failover window, not to a failed commit.
+
+**R7, the application on the promoted server, and the user-visible loss.** A fresh API with extraction enabled against the promoted replica became healthy in **5.20 s** and drained all **21/21** jobs in **2.65 s**: 21 `IN_REVIEW` claims, 21 `DONE` jobs and 42 audit events, one `SUBMITTED` and one `EXTRACTED` each. Replaying a surviving claim's original key and payload returned HTTP **200** with that claim's original id and added no row. Replaying **claim U's** original key and payload returned HTTP **200** with a **different** id (`f4d0d6b0-…369587`), leaving 22 claims: the acknowledged-then-lost claim's idempotency key no longer deduplicates, which is what the window costs a client.
+
+**R8, resources and cleanup.** Both database ports and the API port were free afterwards and both disposable data directories were removed. The run's two data directories, binary and relay logs used **414,273,164 bytes**, inside the protocol's declared **1.5 GiB** budget. Free disk was **10,830,909,440 bytes** before and **10,838,478,848 bytes** after cleanup, above the 8 GiB floor throughout.
+
+**Disclosed, and no criterion is affected.** Before the protocol was written, two throwaway exploratory spikes outside the project (two dummy tables, two integer rows, no application and no claim) confirmed that the mechanics exist on this host at all; they were deleted. After the checker was committed and before the scored run, one narrow toolchain pre-check started a single disposable server on a different port (13326) with the primary's options and confirmed that Flyway's six migrations and one API claim work under `gtid_mode=ON` — no replica, no window, no kill, no promotion. It was removed and is not evidence of this scenario. The `SIGKILL`ed primary left one stale `mysqld` socket lock file in `/private/tmp`, which the checker does not unlink and which was removed by hand; it affects no criterion and no later run, because each run's socket name carries its own process id.
+
+**Limits.** One authored failover on one laptop with synthetic claims. It shows that a replica which had been applying the primary's binary log can be promoted after the primary is killed and never returns; that it then contains every transaction it had already received, including one received but not yet applied at the kill; that it does **not** contain a transaction acknowledged inside the asynchronous window; that the size of that loss is exactly measurable as a GTID set and visible to a client as a lost idempotency key; and that the application runs unmodified against the promoted server. It is **not** a high-availability result, a recovery-point or recovery-time objective, a statement about other hardware, a real network partition, or a claim that the lost transaction is unrecoverable: it was located in the dead primary's binary log and deliberately **not** replayed, because binary-log point-in-time recovery is a separate scenario that has not been run. Power and storage loss and real receipts also remain open. The four earlier recovery results below remain separate dated checks.
+
+## Commit-in-flight database crash during logical backup, first scored run, 10 December 2026
+
+**Outcome: pass in one local synthetic check.** The [protocol](docs/COMMIT_CRASH_BACKUP_PROTOCOL.md) was committed alone at `bb01331` (SHA-256 `10f1eb5e807bef6aeb2d22220f8139c19980795350e2a4911bfed5a88d52bb9b`) after the author had seen the three earlier passing backup results below and before any run of this scenario existed. The checker and its 12 scoring tests were committed at `4d3ef30`, and one further pre-scoring commit `5128c49` made the in-flight amount agree with its synthetic receipt; both preceded the first scored run. The [first evidence](evidence/backup_restore/commit_crash_first_2026-12-10.json) records the protocol hash, JAR hash (`da81aa7064572e51a35c4f8862e2e730090a5bf2a972b7824436a66f57365b97`), MySQL settings before and after the crash, the killed process id, both dump hashes, the event order, exact counts, the verdict and cleanup. No Java application code changed.
+
+**What "in flight" means here.** This MySQL build is not a debug build and the API does not expose two-phase commit, so the API's own commit cannot be held at a named internal point on this machine. The in-flight commit is therefore a hand-written `XA` transaction over the application's own tables, held between phase one (`XA PREPARE`) and phase two: durably logged, holding its row locks, invisible to readers and never acknowledged to any client. The run scores the database's commit-in-flight recovery boundary and the backup boundary, **not** the application's commit code path.
+
+The run took **30.3 s** (21:05:35–21:06:05 SGT, 10 December 2026). On a fresh MySQL 8.4.0 source directory (port 13324, `innodb_flush_log_at_trx_commit` 1 and `sync_binlog` 1 before and after the crash), the live API on 18088 acknowledged **20/20** distinct synthetic asynchronous claims with 20 distinct idempotency keys, exactly 20 `SUBMITTED` claims, 20 `PENDING` jobs, 20 submission audit rows and no unsuccessful Flyway row. A **1,310,720-byte** disposable padding table kept `mysqldump` writing. A bounded FIFO reader paused after the first `INSERT INTO claims` record with the dump process still active; one `XA` transaction then changed the first claim's amount to 1975 cents and its job's `last_error` to a marker and stopped at `XA PREPARE`. `XA RECOVER` listed that transaction id, a second connection's `FOR UPDATE NOWAIT` on the claim row failed with **MySQL error 3572**, and the dump was still alive.
+
+**The crash.** Only this run's own `mysqld` (pid **82524**) was sent `SIGKILL`. `mysqldump` exited **2**, and its saved partial dump was **15,524 bytes** (SHA-256 `50501c5f5463a6f040f8751e0157e3b6ffdcb79003e443fd71a6c93623498dc7`) with **0** `Dump completed` markers, so the checker's declared gate refused it without any source to compare against. The live API reported unhealthy **5.01 s** after losing the database.
+
+**Recovery.** The same data directory restarted in **1.58 s** and logged `Starting XA crash recovery...`, `Found 1 prepared XA transactions` and `XA crash recovery finished.`. `XA RECOVER` still listed the same transaction id; the claim still read **1850** cents and the job's `last_error` still read `NULL`; and the full claim, job, audit and selected Flyway snapshot equalled the pre-dump snapshot exactly (20/20/20, 0 unsuccessful migrations). The unchanged API returned to health **3.47 s** after the restart and reported all 20 claim ids as `SUBMITTED`. `XA COMMIT` of the recovered transaction then changed **both** rows together — 1975 cents and the marker `in-flight-commit-246bb7411b13` — with no other claim, job or audit row changed and the transaction id resolved.
+
+**Fresh backup and service.** A new dump of the recovered source exited **0** with **1,329,494 bytes** (SHA-256 `119d3e3b3c1fb78a060a853cd3946ce26221f7c3097098553c753f54d5d52f50`) and exactly **one** completion marker. Imported into a second new directory (port 13325), its snapshot equalled the recovered source exactly, including the committed 1975-cent amount and the marker. A fresh API with extraction enabled became healthy in **4.65 s** and drained all **20/20** restored jobs in **1.33 s**: 20 `IN_REVIEW` claims, 20 `DONE` jobs and 40 audit events, one `SUBMITTED` and one `EXTRACTED` each. Replaying an original idempotency key returned HTTP **200** with that claim's original id and added no claim, job or audit row. Both reserved database ports and the API port were free afterwards, and the FIFO, both dumps and both disposable directories were removed. Free disk was **11,555,495,936 bytes** before and **11,584,593,920 bytes** after cleanup, above this protocol's 8 GiB floor.
+
+**Two disclosed implementation choices, neither a criterion change.** The first claim's synthetic receipt text declares SGD 19.75 so that the amount the in-flight commit sets agrees with its receipt; otherwise the application's extraction step would route the amount/receipt mismatch to human check, which is a different rule from the one criterion 7 measures. The replayed idempotency key is the second claim's, because replaying the first claim's original 1850-cent payload against its committed 1975-cent row is a different-claim conflict by design. Both are recorded in the evidence file.
+
+**Limits.** One authored interleaving on one laptop with synthetic claims: one commit held between phase one and phase two, one `SIGKILL` of one isolated database process, one interrupted logical dump. It shows that this in-flight commit was neither lost nor half-applied, that the acknowledged writes before it survived, that the dump interrupted by the crash was detectably not a backup, and that a fresh dump of the recovered directory restored exactly and served. It is **not** a durability guarantee for other hardware or storage, a recovery-time objective, a binary-log point-in-time recovery, a statement about replicas, a crash between the engine prepare and the binary-log write, or a proof of all commit-path interleavings. Replica failover, power and storage loss and real receipts remain open. The three earlier backup results below remain separate dated checks.
 
 ## Committed API write during logical backup, first scored run, 10 December 2026
 
@@ -44,7 +157,7 @@ After the API restarted with polling enabled, it reported healthy in **4.13 s** 
 
 ## Crash and sustained-load check, first scored run, 7 November 2026
 
-**Outcome: pass on all nine pre-registered criteria in this one local run.** The protocol was committed alone as `f5d9aa3` on 6 November, before any load or kill. The checker was committed as `2c4cbac`; a socket-path fix and its regression test were committed as `927f627` before the scored run. The first scored run used the JAR built at 04:15 SGT from the unchanged Java sources; `927f627` changed only Python files. The protocol was unchanged. The run lasted from 05:57:54 to 06:08:09 SGT. Its full result is [evidence/crash_load/before_2026-11-06.json](evidence/crash_load/before_2026-11-06.json). The evidence filename retains the protocol's fixed `2026-11-06` date; the run itself occurred on **7 November**. The public JSON replaces the author's home-directory prefix in command paths with `<project-root>` and the workspace JDK path with `<workspace-jdk>`; measurements and verdicts are unchanged. No backend fix or `after` run was needed.
+**Outcome: pass on all nine pre-registered criteria in this one local run.** The protocol was committed alone as `f5d9aa3` on 6 November, before any load or kill. The checker was committed as `2c4cbac`; a socket-path fix and its regression test were committed as `927f627` before the scored run. The first scored run used the JAR built at 04:15 SGT from the unchanged Java sources; `927f627` changed only Python files. The protocol was unchanged. The run lasted from 05:57:54 to 06:08:09 SGT. Its full result is [evidence/crash_load/before_2026-11-06.json](evidence/crash_load/before_2026-11-06.json). The evidence filename retains the protocol's fixed `2026-11-06` date; the run itself occurred on **7 November**. No backend fix or `after` run was needed.
 
 MySQL 8.4.0 from the local Anaconda installation ran in a fresh `target/crashdb/` directory on loopback port 13316, with default durability verified as `innodb_flush_log_at_trx_commit=1` and `sync_binlog=1`. Two Java 21 API processes used ports 18081 and 18082 and 384 MiB heap caps. Six submitters and 12 reviewers drove synthetic text claims for 600 seconds, plus a 120-claim burst. The checker killed A at 150.1 s, restarted A (healthy 4.7 s after restart), killed A and B at 360.3 s, and restarted both (healthy after 5.4 s and 0.1 s). MySQL was never killed.
 

@@ -22,7 +22,7 @@ import crash_load_check as c  # noqa: E402
 
 class MysqlSocketPath(unittest.TestCase):
     def test_socket_path_fits_macos_limit_for_long_workspace_path(self):
-        root = Path("/Users/project-owner/Desktop/Projects/more_projects/implemented_projects/") \
+        root = Path("<redacted-path>") \
             / "p06_claimflow/target/crashdb"
         server = c.MysqlServer(root)
         self.assertLessEqual(len(str(server.socket).encode()), 103)

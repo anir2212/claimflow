@@ -1,0 +1,357 @@
+{
+  "protocol": "docs/REPLICA_FAILOVER_PROTOCOL.md",
+  "protocol_sha256": "a3526a7a5ee4ee11d0800d7e4b0eb00f6e9c3c59528b11f6c9fac9a0dbb84a55",
+  "project_commit_before_run": "9400fdfc57be9e25bbc7df1133daf21f1e1d4a21",
+  "date_sgt": "2026-12-11",
+  "started_at": "2026-12-11T02:28:17.839922+08:00",
+  "jar_sha256": "da81aa7064572e51a35c4f8862e2e730090a5bf2a972b7824436a66f57365b97",
+  "scope": "SIGKILL of an asynchronous GTID primary that is never restarted, promotion of its replica, and measurement of what the promoted replica does and does not contain; synthetic claims",
+  "limits": [
+    "Two disposable mysqld instances on one laptop, one disk and one kernel. This is not a production high-availability claim.",
+    "Replication is asynchronous. The window between a primary's acknowledgement and a replica's apply is opened deliberately here and measured; it is not closed by semi-synchronous replication, Group Replication or any orchestrator, none of which is used.",
+    "Promotion is typed by this runner. There is no proxy, virtual address or client-side failover: the application is repointed by starting a new API process against the promoted replica.",
+    "The lost transaction is located in the dead primary's binary log and deliberately not replayed; binary-log point-in-time recovery is a separate scenario and is not scored here."
+  ],
+  "checks": {
+    "acknowledgements": {
+      "count": 20,
+      "distinct_ids": 20,
+      "distinct_keys": 20,
+      "success_count": 20
+    },
+    "pre_window_primary": {
+      "ok": true,
+      "problems": [],
+      "claims": 20,
+      "jobs": 20,
+      "audit_events": 20,
+      "expected_claims": 20,
+      "flyway_unsuccessful": 0
+    },
+    "R1_replication_real_and_caught_up": {
+      "ok": true,
+      "caught_up_seconds": 0.04,
+      "replica_snapshot_equals_primary": true,
+      "replica_snapshot": {
+        "ok": true,
+        "problems": [],
+        "claims": 20,
+        "jobs": 20,
+        "audit_events": 20,
+        "expected_claims": 20,
+        "flyway_unsuccessful": 0
+      },
+      "lag_gtids_at_quiet_point": ""
+    },
+    "R2_window_opened_in_two_stages": {
+      "ok": true,
+      "stage_one": {
+        "threads": {
+          "receiver": "ON",
+          "applier": "OFF",
+          "applier_last_error": ""
+        },
+        "claim_r_status": 200,
+        "claim_r_id": "325c2427-ab08-4082-a6b1-2343e0b60a5f",
+        "relay_log_gap_seconds": 0.06,
+        "relay_log_gap_gtids": "7861b05c-f4c7-11f1-9559-4527f451bbb5:46",
+        "claim_r_on_primary": true,
+        "claim_r_on_replica": false
+      },
+      "stage_two": {
+        "threads": {
+          "receiver": "OFF",
+          "applier": "OFF",
+          "applier_last_error": ""
+        },
+        "claim_u_status": 200,
+        "claim_u_id": "0a93927c-e005-4d9b-b8a6-4b0b01da201d",
+        "claim_u_gtid_count": 1,
+        "claim_u_unreceived_gtids": "7861b05c-f4c7-11f1-9559-4527f451bbb5:47",
+        "received_set_unchanged": true,
+        "claim_u_on_primary": true,
+        "claim_u_on_replica": false
+      }
+    },
+    "primary_at_kill": {
+      "ok": true,
+      "problems": [],
+      "claims": 22,
+      "jobs": 22,
+      "audit_events": 22,
+      "expected_claims": 22,
+      "flyway_unsuccessful": 0
+    },
+    "R3_trigger_removed_the_primary": {
+      "ok": true,
+      "killed_pid": 96108,
+      "api_down_seconds": 0.01,
+      "primary_restarted_in_scored_run": false
+    },
+    "R4_backlog_applied": {
+      "ok": true,
+      "drain_seconds": 0.11,
+      "claim_r_present": true,
+      "claim_u_absent": true,
+      "snapshot": {
+        "ok": true,
+        "problems": [],
+        "claims": 21,
+        "jobs": 21,
+        "audit_events": 21,
+        "expected_claims": 21,
+        "flyway_unsuccessful": 0
+      }
+    },
+    "R5_promoted_independent_and_writable": {
+      "ok": true,
+      "show_replica_status_empty": true,
+      "divergence_gtids": "",
+      "write_probe_rows": 1,
+      "write_probe_error": "",
+      "settings_after_promotion": {
+        "gtid_mode": "ON",
+        "enforce_gtid_consistency": "ON",
+        "server_id": 2,
+        "read_only": 0,
+        "super_read_only": 0,
+        "log_replica_updates": 1
+      }
+    },
+    "R6_loss_is_exact_and_from_the_window": {
+      "ok": true,
+      "lost_gtids": "7861b05c-f4c7-11f1-9559-4527f451bbb5:47",
+      "lost_transaction_count": 1,
+      "claim_u_absent_from_promoted": true,
+      "promoted_equals_primary_minus_claim_u": true,
+      "binlog_names_lost_claim_only": {
+        "ok": true,
+        "lost_claim_present": true,
+        "surviving_claim_ids_present": []
+      },
+      "snapshot": {
+        "ok": true,
+        "problems": [],
+        "claims": 21,
+        "jobs": 21,
+        "audit_events": 21,
+        "expected_claims": 21,
+        "flyway_unsuccessful": 0
+      }
+    },
+    "R7_application_serves_promoted_replica": {
+      "ok": true,
+      "drained_seconds": 2.65,
+      "final_snapshot": {
+        "ok": true,
+        "problems": [],
+        "claims": 21,
+        "jobs": 21,
+        "audit_events": 42,
+        "expected_claims": 21,
+        "flyway_unsuccessful": 0
+      },
+      "replay_of_surviving_claim": {
+        "status": 200,
+        "same_id": true,
+        "added_no_rows": true
+      },
+      "replay_of_lost_claim": {
+        "status": 200,
+        "original_id": "0a93927c-e005-4d9b-b8a6-4b0b01da201d",
+        "new_id": "f4d0d6b0-dd99-4679-ac41-380553369587",
+        "different_id": true,
+        "claims_after_replay": 22
+      },
+      "user_visible_consequence": "the acknowledged-then-lost claim's idempotency key no longer dedupes: the same key and payload created a new claim"
+    },
+    "R8_evidence_and_cleanup": {
+      "ok": true,
+      "ports_free": true,
+      "disposable_paths_removed": true,
+      "declared_budget_bytes": 1610612736,
+      "within_declared_budget": true
+    }
+  },
+  "events": {
+    "replication_threads_up_seconds": 0.11,
+    "replication_threads": {
+      "receiver": "ON",
+      "applier": "ON",
+      "applier_last_error": ""
+    },
+    "replica_source_configuration": {
+      "host": "127.0.0.1",
+      "port": 13324,
+      "auto_position": 1
+    },
+    "primary_api_health": {
+      "up": true,
+      "seconds": 6.72
+    },
+    "replica_read_only_probe": {
+      "refused_with_1290": true,
+      "stderr": "ERROR 1290 (HY000) at line 1: The MySQL server is running with the --super-read-only option so it cannot execute this statement"
+    },
+    "replica_caught_up_seconds": 0.04,
+    "stage_one": {
+      "threads": {
+        "receiver": "ON",
+        "applier": "OFF",
+        "applier_last_error": ""
+      },
+      "claim_r_status": 200,
+      "claim_r_id": "325c2427-ab08-4082-a6b1-2343e0b60a5f",
+      "relay_log_gap_seconds": 0.06,
+      "relay_log_gap_gtids": "7861b05c-f4c7-11f1-9559-4527f451bbb5:46",
+      "claim_r_on_primary": true,
+      "claim_r_on_replica": false
+    },
+    "stage_two": {
+      "threads": {
+        "receiver": "OFF",
+        "applier": "OFF",
+        "applier_last_error": ""
+      },
+      "claim_u_status": 200,
+      "claim_u_id": "0a93927c-e005-4d9b-b8a6-4b0b01da201d",
+      "claim_u_gtid_count": 1,
+      "claim_u_unreceived_gtids": "7861b05c-f4c7-11f1-9559-4527f451bbb5:47",
+      "received_set_unchanged": true,
+      "claim_u_on_primary": true,
+      "claim_u_on_replica": false
+    },
+    "kill": {
+      "signal": "SIGKILL",
+      "pid": 96108,
+      "primary_restarted": false
+    },
+    "api_down_seconds": 0.01,
+    "relay_drain_seconds": 0.11,
+    "lost_binlog_extract": {
+      "files": [
+        "<project-root>/target/failover_20261211_primary/data/binlog.000001"
+      ],
+      "exit_code": 0,
+      "stderr": "",
+      "lines": 348,
+      "claim_u_key_present": true,
+      "row_image_lines": [
+        "###   @1='0a93927c-e005-4d9b-b8a6-4b0b01da201d'",
+        "###   @1='0a93927c-e005-4d9b-b8a6-4b0b01da201d'",
+        "###   @2='0a93927c-e005-4d9b-b8a6-4b0b01da201d'"
+      ]
+    },
+    "promoted_api_health": {
+      "up": true,
+      "seconds": 5.2
+    },
+    "jobs_drained_in_seconds": 2.65,
+    "replay_of_surviving_claim": {
+      "status": 200,
+      "same_id": true,
+      "added_no_rows": true
+    },
+    "replay_of_lost_claim": {
+      "status": 200,
+      "original_id": "0a93927c-e005-4d9b-b8a6-4b0b01da201d",
+      "new_id": "f4d0d6b0-dd99-4679-ac41-380553369587",
+      "different_id": true,
+      "claims_after_replay": 22
+    },
+    "disk_bytes_used_by_run": 414273164
+  },
+  "gtid": {
+    "primary_at_quiet_point": "7861b05c-f4c7-11f1-9559-4527f451bbb5:1-45",
+    "replica_at_quiet_point": "7861b05c-f4c7-11f1-9559-4527f451bbb5:1-45",
+    "replica_received_after_stage_one": "7861b05c-f4c7-11f1-9559-4527f451bbb5:1-46",
+    "replica_executed_after_stage_one": "7861b05c-f4c7-11f1-9559-4527f451bbb5:1-45",
+    "claim_u_transactions": "7861b05c-f4c7-11f1-9559-4527f451bbb5:47",
+    "replica_received_after_stage_two": "7861b05c-f4c7-11f1-9559-4527f451bbb5:1-46",
+    "primary_at_kill": "7861b05c-f4c7-11f1-9559-4527f451bbb5:1-47",
+    "replica_after_relay_drain": "7861b05c-f4c7-11f1-9559-4527f451bbb5:1-46",
+    "promoted_replica": "7861b05c-f4c7-11f1-9559-4527f451bbb5:1-46",
+    "lost_to_the_window": "7861b05c-f4c7-11f1-9559-4527f451bbb5:47",
+    "lost_transaction_count": 1
+  },
+  "problems": [],
+  "free_bytes_before": 10830909440,
+  "primary_mysql_settings": {
+    "version": "8.4.0",
+    "innodb_flush_log_at_trx_commit": 1,
+    "sync_binlog": 1,
+    "innodb_buffer_pool_size": 134217728,
+    "max_connections": 151,
+    "log_bin": "1",
+    "port": 13324,
+    "command": [
+      "/opt/anaconda3/bin/mysqld",
+      "--no-defaults",
+      "--basedir=/opt/anaconda3",
+      "--lc-messages-dir=/opt/anaconda3/share/mysql",
+      "--datadir=<project-root>/target/failover_20261211_primary/data",
+      "--port=13324",
+      "--socket=/private/tmp/claimflow-fo-pri-13324-96096.sock",
+      "--bind-address=127.0.0.1",
+      "--mysqlx=0",
+      "--innodb-buffer-pool-size=134217728",
+      "--max-connections=151",
+      "--log-error=<project-root>/target/failover_20261211_primary/mysqld.err",
+      "--pid-file=<project-root>/target/failover_20261211_primary/mysqld.pid",
+      "--secure-file-priv=<project-root>/target/failover_20261211_primary",
+      "--server-id=1",
+      "--log-bin=binlog",
+      "--gtid-mode=ON",
+      "--enforce-gtid-consistency=ON",
+      "--log-replica-updates"
+    ],
+    "gtid_mode": "ON",
+    "enforce_gtid_consistency": "ON",
+    "server_id": 1,
+    "read_only": 0,
+    "super_read_only": 0,
+    "log_replica_updates": 1
+  },
+  "replica_mysql_settings": {
+    "version": "8.4.0",
+    "innodb_flush_log_at_trx_commit": 1,
+    "sync_binlog": 1,
+    "innodb_buffer_pool_size": 134217728,
+    "max_connections": 151,
+    "log_bin": "1",
+    "port": 13325,
+    "command": [
+      "/opt/anaconda3/bin/mysqld",
+      "--no-defaults",
+      "--basedir=/opt/anaconda3",
+      "--lc-messages-dir=/opt/anaconda3/share/mysql",
+      "--datadir=<project-root>/target/failover_20261211_replica/data",
+      "--port=13325",
+      "--socket=/private/tmp/claimflow-fo-rep-13325-96096.sock",
+      "--bind-address=127.0.0.1",
+      "--mysqlx=0",
+      "--innodb-buffer-pool-size=134217728",
+      "--max-connections=151",
+      "--log-error=<project-root>/target/failover_20261211_replica/mysqld.err",
+      "--pid-file=<project-root>/target/failover_20261211_replica/mysqld.pid",
+      "--secure-file-priv=<project-root>/target/failover_20261211_replica",
+      "--server-id=2",
+      "--log-bin=binlog",
+      "--gtid-mode=ON",
+      "--enforce-gtid-consistency=ON",
+      "--log-replica-updates",
+      "--read-only=ON",
+      "--super-read-only=ON",
+      "--skip-replica-start"
+    ],
+    "gtid_mode": "ON",
+    "enforce_gtid_consistency": "ON",
+    "server_id": 2,
+    "read_only": 1,
+    "super_read_only": 1,
+    "log_replica_updates": 1
+  },
+  "verdict": "pass",
+  "free_bytes_after_cleanup": 10838478848,
+  "finished_at": "2026-12-11T02:28:42.388314+08:00"
+}

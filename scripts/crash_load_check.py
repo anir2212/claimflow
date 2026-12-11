@@ -498,9 +498,13 @@ class Recorder:
 class MysqlServer:
     """A throwaway MySQL 8.4 server on 127.0.0.1:13316 with a fresh data directory."""
 
-    def __init__(self, root: Path, port: int = MYSQL_PORT) -> None:
+    def __init__(self, root: Path, port: int = MYSQL_PORT,
+                 extra_options: tuple[str, ...] = ()) -> None:
         self.root = root
         self.port = port
+        # Server options a caller needs beyond this harness's defaults, such as the
+        # binary-log, GTID and read-only options a replication pair requires.
+        self.extra_options = list(extra_options)
         self.datadir = root / "data"
         # macOS limits Unix-domain socket paths to 103 bytes. The workspace path is longer.
         self.socket = Path("/private/tmp") / f"claimflow-crash-{os.getpid()}.sock"
@@ -532,7 +536,7 @@ class MysqlServer:
                         f"--max-connections={MAX_CONNECTIONS}",
                         f"--log-error={self.error_log}",
                         f"--pid-file={self.root / 'mysqld.pid'}",
-                        f"--secure-file-priv={self.root}"]
+                        f"--secure-file-priv={self.root}", *self.extra_options]
         self.process = subprocess.Popen(self.command, stdout=subprocess.DEVNULL,
                                         stderr=subprocess.DEVNULL, start_new_session=True)
         deadline = time.monotonic() + 120
