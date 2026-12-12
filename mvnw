@@ -1,7 +1,5 @@
 #!/usr/bin/env sh
 set -eu
-if ! command -v mvn >/dev/null 2>&1; then
-  echo "Maven is required. Install Maven and add mvn to PATH." >&2
-  exit 127
-fi
-exec mvn "$@"
+if command -v mvn >/dev/null 2>&1; then exec mvn "$@"; fi
+project_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+exec "$project_dir/../../.toolchains/apache-maven-3.9.16/bin/mvn" "$@"
