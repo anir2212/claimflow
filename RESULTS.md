@@ -1,5 +1,9 @@
 # ClaimFlow measured results
 
+## 17 December 2026: unit tests after two fixes
+
+Backend `./mvnw -o -q test -Djacoco.skip=true` on the installed JDK 26 (not the project's Java 21, which is no longer on this machine): 77 tests passed before the change and 78 after, 0 failures, errors or skips. The JaCoCo line gate was not run. Frontend `vitest run`: 25 passed before, 26 after; `tsc -b` and `vite build` passed. Browser flows and the accessibility audit were not rerun.
+
 ## Power or storage loss: assessed and deliberately NOT tested, 11 December 2026
 
 This was the last named recovery case, and the honest outcome is that it **cannot be meaningfully tested

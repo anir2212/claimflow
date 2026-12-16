@@ -54,9 +54,13 @@ export const checkReceipt = (token: string, id: string, receiptText: string) =>
   request<Claim>(`/api/claims/${id}/receipt-check`, token, {
     method: 'POST', body: JSON.stringify({ receiptText }),
   });
-export const decide = (token: string, id: string, approve: boolean) =>
+/** What the manager states about a taxi claim: policy clause P-3 needs a late time or a note. */
+export interface TaxiEvidence { taxiTime?: string; managerNote?: boolean }
+
+export const decide = (token: string, id: string, approve: boolean, taxi: TaxiEvidence = {}) =>
   request<Claim>(`/api/claims/${id}/decision`, token, {
-    method: 'POST', body: JSON.stringify({ approve }),
+    method: 'POST',
+    body: JSON.stringify({ approve, taxiTime: taxi.taxiTime || undefined, managerNote: !!taxi.managerNote }),
   });
 export const markPaid = (token: string, id: string) =>
   request<Claim>(`/api/claims/${id}/paid`, token, { method: 'POST' });

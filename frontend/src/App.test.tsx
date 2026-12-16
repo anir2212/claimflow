@@ -67,3 +67,33 @@ it('lets a manager correct a receipt that needs human review', async () => {
     expect.objectContaining({ method: 'POST' }),
   );
 });
+
+it('lets a manager approve a taxi claim by giving the time or recording a note', async () => {
+  const taxi = (id: string) => ({ id, employeeId: 'employee', category: 'taxi', amountCents: 1800,
+    merchant: null, expenseDate: null, state: 'IN_REVIEW' });
+  const sent: Record<string, unknown> = {};
+  const fetchMock = vi.fn(async (url: string, options?: RequestInit) => {
+    if (url.endsWith('/api/auth/token')) return reply({ access_token: 'manager-token' });
+    if (url.endsWith('/api/claims/queue')) return reply([taxi('late-000001'), taxi('noted-00002')]);
+    if (url.endsWith('/api/claims/receipt-check')) return reply([]);
+    const decided = url.match(/claims\/([^/]+)\/decision$/);
+    if (decided) { sent[decided[1]] = JSON.parse(String(options?.body)); return reply(taxi(decided[1])); }
+    throw new Error(`Unexpected request ${url}`);
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  render(<App />);
+  fireEvent.change(screen.getByLabelText('Role'), { target: { value: 'manager' } });
+  fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'local-only' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+  await screen.findByText('late-000 · employee');
+  const [lateTime] = screen.getAllByLabelText(/^Taxi time/);
+  const [, notedBox] = screen.getAllByLabelText(/^Manager note recorded/);
+  const [approveLate, approveNoted] = screen.getAllByRole('button', { name: /^Approve/ });
+  fireEvent.change(lateTime, { target: { value: '22:30' } });
+  fireEvent.click(approveLate);
+  await waitFor(() => expect(sent['late-000001']).toEqual({ approve: true, taxiTime: '22:30', managerNote: false }));
+  await screen.findByText('Claim approved.');
+  fireEvent.click(notedBox);
+  fireEvent.click(approveNoted);
+  await waitFor(() => expect(sent['noted-00002']).toEqual({ approve: true, managerNote: true }));
+});
