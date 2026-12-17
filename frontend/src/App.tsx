@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { answer, ApiError, checkReceipt, claims, decide, DEFAULT_IMAGE_LIMITS, formatBytes, imageLimits, login, markPaid, review, stats as loadStats, submit, submitImage, UploadError, validateReceiptImage, type Answer, type Claim, type ImageLimits, type ReceiptSource, type Review, type Role, type Stats } from './api';
+import { answer, ApiError, checkReceipt, claims, decide, DEFAULT_IMAGE_LIMITS, formatBytes, imageLimits, login, markPaid, review, stats as loadStats, submit, submitImage, UploadError, validateReceiptImage, type Answer, type Claim, type ImageLimits, type ReceiptSource, type Review, type Role, type Stats, type TaxiEvidence } from './api';
 
 function money(cents: number) { return `SGD ${(cents / 100).toFixed(2)}`; }
 
@@ -40,6 +40,7 @@ export default function App() {
   const [reply, setReply] = useState<Answer | null>(null);
   const [reviews, setReviews] = useState<Record<string, Review>>({});
   const [corrections, setCorrections] = useState<Record<string, string>>({});
+  const [taxi, setTaxi] = useState<Record<string, TaxiEvidence>>({});
   const [error, setError] = useState('');
   // The control an error belongs to: 'password', 'amount', 'receipt', 'image' or a correction's claim ID.
   const [errorField, setErrorField] = useState<string | null>(null);
@@ -152,7 +153,7 @@ export default function App() {
   }
 
   function signOut() {
-    setRole(null); setToken(''); setRows([]); setReply(null); setReviews({}); setCorrections({});
+    setRole(null); setToken(''); setRows([]); setReply(null); setReviews({}); setCorrections({}); setTaxi({});
     clearImage(); setLimits(DEFAULT_IMAGE_LIMITS); clearMessages();
   }
 
@@ -259,9 +260,14 @@ export default function App() {
               <label>Corrected receipt transcription<textarea id={correctionId} rows={4} value={corrections[claim.id] || ''} onChange={e => setCorrections({ ...corrections, [claim.id]: e.target.value })} aria-invalid={errorField === fieldId || undefined} aria-describedby={describedBy(fieldId, titleId)} /></label>
               <button aria-disabled={busy || !corrections[claim.id]?.trim() || undefined} onClick={whenIdle(() => { if (corrections[claim.id]?.trim()) void act(() => checkReceipt(token, claim.id, corrections[claim.id]), 'Receipt checked and claim sent to review.', { field: fieldId, focus: () => document.getElementById(correctionId)?.focus() }); })}>Complete receipt check{context}</button>
             </div>}
+            {role === 'manager' && claim.state === 'IN_REVIEW' && claim.category === 'taxi' && <fieldset className="taxi-evidence">
+              <legend>Taxi approval needs a start time of 22:00 or later, or a manager note{context}</legend>
+              <label>Taxi time<input type="time" value={taxi[claim.id]?.taxiTime || ''} onChange={e => setTaxi({ ...taxi, [claim.id]: { ...taxi[claim.id], taxiTime: e.target.value } })} /></label>
+              <label className="check"><input type="checkbox" checked={!!taxi[claim.id]?.managerNote} onChange={e => setTaxi({ ...taxi, [claim.id]: { ...taxi[claim.id], managerNote: e.target.checked } })} />Manager note recorded</label>
+            </fieldset>}
             {role === 'manager' && claim.state === 'IN_REVIEW' && <div className="actions">
               <button className="quiet" onClick={() => void reviewClaim(claim.id)}>Review policy{context}</button>
-              <button aria-disabled={busy || undefined} onClick={whenIdle(() => void act(() => decide(token, claim.id, true), 'Claim approved.'))}>Approve{context}</button>
+              <button aria-disabled={busy || undefined} onClick={whenIdle(() => void act(() => decide(token, claim.id, true, taxi[claim.id]), 'Claim approved.'))}>Approve{context}</button>
               <button className="danger" aria-disabled={busy || undefined} onClick={whenIdle(() => void act(() => decide(token, claim.id, false), 'Claim rejected.'))}>Reject{context}</button>
             </div>}
             {role === 'finance' && <div className="actions"><button aria-disabled={busy || undefined} onClick={whenIdle(() => void act(() => markPaid(token, claim.id), 'Claim marked paid.'))}>Mark paid{context}</button></div>}

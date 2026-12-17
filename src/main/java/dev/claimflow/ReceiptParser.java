@@ -31,8 +31,14 @@ public class ReceiptParser {
         if (merchant.group(1).isBlank() || merchant.group(1).strip().length() > 200) {
             throw new IllegalArgumentException("Receipt merchant must be 1 to 200 characters");
         }
-        long cents = Math.addExact(Math.multiplyExact(Long.parseLong(total.group(1)), 100),
-                                    Long.parseLong(total.group(2)));
+        long cents;
+        try {
+            cents = Math.addExact(Math.multiplyExact(Long.parseLong(total.group(1)), 100),
+                                  Long.parseLong(total.group(2)));
+        } catch (ArithmeticException | NumberFormatException tooLarge) {
+            // An unrepresentable total is bad input, not a fault to retry.
+            throw new IllegalArgumentException("Receipt total is too large", tooLarge);
+        }
         if (cents <= 0) throw new IllegalArgumentException("Receipt total must be positive");
         LocalDate parsedDate;
         try {

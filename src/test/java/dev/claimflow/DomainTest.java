@@ -37,4 +37,14 @@ class DomainTest {
         assertThrows(IllegalArgumentException.class, () -> new PolicyService().review(taxi, "later", false));
         assertTrue(new PolicyService().review(taxi, "22:01", false).eligible());
     }
+
+    @Test
+    void totalTooLargeForCentsIsAnInvalidReceiptRatherThanAServerFault() {
+        // 92233720368547758.08 SGD is one cent past Long.MAX_VALUE cents.
+        IllegalArgumentException overflow = assertThrows(IllegalArgumentException.class, () ->
+            new ReceiptParser().parse("Merchant: Cafe\nDate: 2026-10-02\nTotal: SGD 92233720368547758.08"));
+        assertEquals("Receipt total is too large", overflow.getMessage());
+        assertThrows(IllegalArgumentException.class, () -> new ReceiptParser().parse(
+            "Merchant: Cafe\nDate: 2026-10-02\nTotal: SGD 99999999999999999999.00"));
+    }
 }
