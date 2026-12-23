@@ -74,6 +74,31 @@ class ClaimFlowIntegrationTest {
     }
 
     @Test
+    void taxiApprovalAuditRecordsTheEvidenceItReliedOn() throws Exception {
+        String employee = token("employee");
+        String manager = token("manager");
+        String[][] cases = {
+            {"taxi-audit-01", "{\"approve\":true,\"taxiTime\":\"22:30\"}", "Manager decision (taxi time 22:30)"},
+            {"taxi-audit-02", "{\"approve\":true,\"managerNote\":true}", "Manager decision (manager note recorded)"},
+            {"taxi-audit-03", "{\"approve\":true,\"taxiTime\":\"09:15\",\"managerNote\":true}",
+                "Manager decision (taxi time 09:15, manager note recorded)"},
+            {"taxi-audit-04", "{\"approve\":false,\"taxiTime\":\"not-a-time\"}", "Manager decision"},
+        };
+        for (String[] c : cases) {
+            String body = json.writeValueAsString(new ClaimService.Submit("taxi", 1800, null));
+            String created = mvc.perform(post("/api/claims").header("Authorization", employee)
+                    .header("Idempotency-Key", c[0]).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            String id = json.readTree(created).path("id").asText();
+            mvc.perform(post("/api/claims/" + id + "/decision").header("Authorization", manager)
+                .contentType(MediaType.APPLICATION_JSON).content(c[1])).andExpect(status().isOk());
+            mvc.perform(get("/api/claims/" + id + "/audit").header("Authorization", employee))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()", is(2)))
+                .andExpect(jsonPath("$[1].detail", is(c[2])));
+        }
+    }
+
+    @Test
     void hardPolicyCannotBeOverriddenAndUnknownQuestionsAbstain() throws Exception {
         String employee = token("employee");
         String manager = token("manager");
