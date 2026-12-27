@@ -74,6 +74,43 @@ class ClaimFlowIntegrationTest {
     }
 
     @Test
+    void idempotencyKeyCannotCrossModesAndReceiptTotalMustMatch() throws Exception {
+        String employee = token("employee");
+        mvc.perform(post("/api/auth/token").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(new AuthController.Credentials("manager", "wrong"))))
+            .andExpect(status().isUnauthorized());
+        String receipt = "Merchant: Key Modes Cafe\nDate: 2026-10-03\nTotal: SGD 8.40";
+        mvc.perform(post("/api/claims").header("Authorization", employee)
+                .header("Idempotency-Key", "modes-mismatch").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(new ClaimService.Submit("meal", 900, receipt))))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error", is("Claim amount does not match receipt total")));
+        String body = json.writeValueAsString(new ClaimService.Submit("meal", 840, receipt));
+        mvc.perform(post("/api/claims").header("Authorization", employee)
+                .header("Idempotency-Key", "modes-sync").contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isOk());
+        mvc.perform(post("/api/claims/async").header("Authorization", employee)
+                .header("Idempotency-Key", "modes-sync").contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error", is("Idempotency key reused with a synchronous claim")));
+        mvc.perform(post("/api/claims").header("Authorization", employee)
+                .header("Idempotency-Key", "modes-sync").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(new ClaimService.Submit("meal", 840,
+                    "Merchant: Key Modes Cafe\nDate: 2026-10-04\nTotal: SGD 8.40"))))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error", is("Idempotency key reused with different claim")));
+        String asyncBody = json.writeValueAsString(new ClaimService.Submit("meal", 840,
+            "Merchant: Key Modes Bistro\nDate: 2026-10-03\nTotal: SGD 8.40"));
+        mvc.perform(post("/api/claims/async").header("Authorization", employee)
+                .header("Idempotency-Key", "modes-async").contentType(MediaType.APPLICATION_JSON).content(asyncBody))
+            .andExpect(status().isOk());
+        mvc.perform(post("/api/claims").header("Authorization", employee)
+                .header("Idempotency-Key", "modes-async").contentType(MediaType.APPLICATION_JSON).content(asyncBody))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error", is("Idempotency key reused with an async claim")));
+    }
+
+    @Test
     void taxiApprovalAuditRecordsTheEvidenceItReliedOn() throws Exception {
         String employee = token("employee");
         String manager = token("manager");
