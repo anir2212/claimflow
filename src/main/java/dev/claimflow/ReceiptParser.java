@@ -14,7 +14,8 @@ import org.springframework.stereotype.Component;
 /** Deterministic text baseline; image OCR and LLM extraction are later milestones. */
 @Component
 public class ReceiptParser {
-    private static final Pattern MERCHANT = Pattern.compile("(?im)^merchant:\\s*(.+?)\\s*$");
+    // Horizontal whitespace only: with \s a blank "Merchant:" line took the next line as the name.
+    private static final Pattern MERCHANT = Pattern.compile("(?im)^merchant:\\h*(.+?)\\h*$");
     private static final Pattern DATE = Pattern.compile("(?im)^date:\\s*(\\d{4}-\\d{2}-\\d{2})\\s*$");
     private static final Pattern TOTAL = Pattern.compile("(?im)^total:\\s*SGD\\s*(\\d+)\\.(\\d{2})\\s*$");
 
