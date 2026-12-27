@@ -47,4 +47,20 @@ class DomainTest {
         assertThrows(IllegalArgumentException.class, () -> new ReceiptParser().parse(
             "Merchant: Cafe\nDate: 2026-10-02\nTotal: SGD 99999999999999999999.00"));
     }
+
+    @Test
+    void blankMerchantLineNeedsHumanCheckInsteadOfTakingTheNextLine() {
+        // OCR text keeps "Merchant:" with nothing after it when the name was not read, and
+        // normalization removes the blank lines that might have followed it.
+        for (String text : new String[] {
+                "Merchant:\nDate: 2026-10-02\nTotal: SGD 12.50",
+                "Merchant:   \nDate: 2026-10-02\nTotal: SGD 12.50",
+                ReceiptImageValidator.normalizeText("Merchant:\n\n\nTotal: SGD 12.50\nDate: 2026-10-02")}) {
+            assertThrows(IllegalArgumentException.class, () -> new ReceiptParser().parse(text), text);
+        }
+        ReceiptParser.Parsed spaced = new ReceiptParser().parse(
+            "Merchant: \t Cafe One \t\r\nDate: 2026-10-02\r\nTotal: SGD 12.50\r\n");
+        assertEquals("Cafe One", spaced.merchant());
+        assertEquals(1250, spaced.cents());
+    }
 }

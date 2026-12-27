@@ -74,6 +74,68 @@ class ClaimFlowIntegrationTest {
     }
 
     @Test
+    void idempotencyKeyCannotCrossModesAndReceiptTotalMustMatch() throws Exception {
+        String employee = token("employee");
+        mvc.perform(post("/api/auth/token").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(new AuthController.Credentials("manager", "wrong"))))
+            .andExpect(status().isUnauthorized());
+        String receipt = "Merchant: Key Modes Cafe\nDate: 2026-10-03\nTotal: SGD 8.40";
+        mvc.perform(post("/api/claims").header("Authorization", employee)
+                .header("Idempotency-Key", "modes-mismatch").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(new ClaimService.Submit("meal", 900, receipt))))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error", is("Claim amount does not match receipt total")));
+        String body = json.writeValueAsString(new ClaimService.Submit("meal", 840, receipt));
+        mvc.perform(post("/api/claims").header("Authorization", employee)
+                .header("Idempotency-Key", "modes-sync").contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isOk());
+        mvc.perform(post("/api/claims/async").header("Authorization", employee)
+                .header("Idempotency-Key", "modes-sync").contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error", is("Idempotency key reused with a synchronous claim")));
+        mvc.perform(post("/api/claims").header("Authorization", employee)
+                .header("Idempotency-Key", "modes-sync").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(new ClaimService.Submit("meal", 840,
+                    "Merchant: Key Modes Cafe\nDate: 2026-10-04\nTotal: SGD 8.40"))))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error", is("Idempotency key reused with different claim")));
+        String asyncBody = json.writeValueAsString(new ClaimService.Submit("meal", 840,
+            "Merchant: Key Modes Bistro\nDate: 2026-10-03\nTotal: SGD 8.40"));
+        mvc.perform(post("/api/claims/async").header("Authorization", employee)
+                .header("Idempotency-Key", "modes-async").contentType(MediaType.APPLICATION_JSON).content(asyncBody))
+            .andExpect(status().isOk());
+        mvc.perform(post("/api/claims").header("Authorization", employee)
+                .header("Idempotency-Key", "modes-async").contentType(MediaType.APPLICATION_JSON).content(asyncBody))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error", is("Idempotency key reused with an async claim")));
+    }
+
+    @Test
+    void taxiApprovalAuditRecordsTheEvidenceItReliedOn() throws Exception {
+        String employee = token("employee");
+        String manager = token("manager");
+        String[][] cases = {
+            {"taxi-audit-01", "{\"approve\":true,\"taxiTime\":\"22:30\"}", "Manager decision (taxi time 22:30)"},
+            {"taxi-audit-02", "{\"approve\":true,\"managerNote\":true}", "Manager decision (manager note recorded)"},
+            {"taxi-audit-03", "{\"approve\":true,\"taxiTime\":\"09:15\",\"managerNote\":true}",
+                "Manager decision (taxi time 09:15, manager note recorded)"},
+            {"taxi-audit-04", "{\"approve\":false,\"taxiTime\":\"not-a-time\"}", "Manager decision"},
+        };
+        for (String[] c : cases) {
+            String body = json.writeValueAsString(new ClaimService.Submit("taxi", 1800, null));
+            String created = mvc.perform(post("/api/claims").header("Authorization", employee)
+                    .header("Idempotency-Key", c[0]).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            String id = json.readTree(created).path("id").asText();
+            mvc.perform(post("/api/claims/" + id + "/decision").header("Authorization", manager)
+                .contentType(MediaType.APPLICATION_JSON).content(c[1])).andExpect(status().isOk());
+            mvc.perform(get("/api/claims/" + id + "/audit").header("Authorization", employee))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()", is(2)))
+                .andExpect(jsonPath("$[1].detail", is(c[2])));
+        }
+    }
+
+    @Test
     void hardPolicyCannotBeOverriddenAndUnknownQuestionsAbstain() throws Exception {
         String employee = token("employee");
         String manager = token("manager");

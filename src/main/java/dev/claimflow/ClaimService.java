@@ -245,8 +245,21 @@ public class ClaimService {
         }
         claim.move(decision.approve() ? ClaimState.APPROVED : ClaimState.REJECTED);
         events.save(new AuditEvent(id, manager, decision.approve() ? "APPROVED" : "REJECTED",
-            "Manager decision"));
+            decisionDetail(claim, decision)));
         return claim;
+    }
+
+    /** Records the taxi evidence an approval relied on, so the audit trail shows why P-3 passed. */
+    static String decisionDetail(Claim claim, Decision decision) {
+        if (!decision.approve() || !claim.getCategory().equals("taxi")) return "Manager decision";
+        java.util.ArrayList<String> evidence = new java.util.ArrayList<>();
+        if (decision.taxiTime() != null) {
+            evidence.add("taxi time " + java.time.LocalTime.parse(decision.taxiTime())
+                .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")));
+        }
+        if (decision.managerNote()) evidence.add("manager note recorded");
+        return evidence.isEmpty() ? "Manager decision"
+            : "Manager decision (" + String.join(", ", evidence) + ")";
     }
 
     @Transactional

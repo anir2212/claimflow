@@ -36,6 +36,18 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+  check-scripts:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unit-test the recovery and smoke check scorers
+        run: python3 -m unittest discover -s scripts -p '*_test.py'
+  api-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the Compose API image
+        run: docker build -t claimflow-api:ci .
   alert-rules:
     runs-on: ubuntu-24.04
     steps:
